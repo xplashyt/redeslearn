@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: #141a18;
+    color: #e6e3d8;
+  }
+
+  :focus-visible {
+    outline: 2px solid #f26b21;
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: #f26b21;
+    color: #141a18;
+  }
+}
+
+@layer components {
+  /* Rótulo serigrafiado sobre la chapa del panel. */
+  .serigrafia {
+    font-size: 10px;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+  }
+
+  /* Tornillo de riel: dos capas para que se lea el hundido sin sombras difusas. */
+  .tornillo {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background-color: #0d1211;
+    box-shadow: inset 0 0 0 1px #3c4844;
+  }
+}
+
+/* El LED sube como cuando se energiza el panel: primero apagado, luego link. */
+@keyframes sincroniza {
+  from {
+    opacity: 0.14;
+    transform: scale(0.55);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* La bandeja de conexión sale del bastidor. */
+@keyframes bandeja {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes velo {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.anim-sincroniza {
+  animation: sincroniza 260ms steps(4, end) both;
+}
+
+.anim-bandeja {
+  animation: bandeja 220ms ease-out both;
+}
+
+.anim-velo {
+  animation: velo 160ms linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-sincroniza,
+  .anim-bandeja,
+  .anim-velo {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
