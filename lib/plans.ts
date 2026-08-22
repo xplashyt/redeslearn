@@ -18,7 +18,7 @@ export const PLANS: Plan[] = [
   {
     id: "rdl-inicio",
     name: "Cableado y direccionamiento",
-    priceCOP: 48900,
+    priceCOP: 2000,
     modules: 6,
     summary:
       "Qué pasa físicamente entre dos equipos y cómo se reparten las direcciones IPv4.",
@@ -61,7 +61,7 @@ export const PLANS: Plan[] = [
   {
     id: "rdl-pro",
     name: "Redes empresariales y seguridad",
-    priceCOP: 89900,
+    priceCOP: 494900,
     modules: 10,
     summary:
       "Diseñar, documentar y defender una red de varias sedes que otra persona tendrá que mantener.",
