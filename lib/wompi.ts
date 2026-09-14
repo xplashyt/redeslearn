@@ -1,19 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-/**
- * Firma de integridad: sha256(referencia + monto en centavos + moneda + secreto).
- * Verifica el orden contra la documentación vigente de Wompi antes de producción:
- * si cambia, la transacción se rechaza con un error poco descriptivo.
- */
-export function integritySignature(
-  reference: string,
-  amountInCents: number,
-  currency: string,
-  secret: string,
-): string {
-  return createHash("sha256")
-    .update(`${reference}${amountInCents}${currency}${secret}`)
-    .digest("hex");
+// Verificar la fórmula contra la documentación vigente de Wompi antes de producción.
+export function integritySignature(reference: string, amount: number, currency: string, secret: string): string {
+  return createHash("sha256").update(`${reference}${amount}${currency}${secret}`).digest("hex");
 }
 
 export interface WompiEvent {
@@ -23,36 +12,22 @@ export interface WompiEvent {
   timestamp?: number;
 }
 
-function valorPorRuta(raiz: unknown, ruta: string): string {
-  let actual: unknown = raiz;
-  for (const parte of ruta.split(".")) {
-    if (actual === null || typeof actual !== "object") return "";
-    actual = (actual as Record<string, unknown>)[parte];
+export function verifyEventSignature(event: WompiEvent, secret: string): boolean {
+  if (!event || typeof event !== "object") return false;
+  const properties = event.signature?.properties;
+  const checksum = event.signature?.checksum;
+  if (!secret || !Array.isArray(properties) || !properties.length || !properties.every((p) => typeof p === "string") ||
+      typeof checksum !== "string" || !/^[a-f\d]{64}$/i.test(checksum) || !Number.isFinite(event.timestamp)) return false;
+  const values: string[] = [];
+  for (const path of properties) {
+    let value: unknown = event.data;
+    for (const key of path.split(".")) {
+      if (!value || typeof value !== "object" || !Object.prototype.hasOwnProperty.call(value, key)) return false;
+      value = (value as Record<string, unknown>)[key];
+    }
+    if (value == null || (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean")) return false;
+    values.push(String(value));
   }
-  return actual === undefined || actual === null ? "" : String(actual);
-}
-
-/**
- * Checksum del evento: se concatenan los valores de signature.properties en el
- * orden en que vienen, luego el timestamp y luego el secreto de eventos.
- * timingSafeEqual exige buffers del mismo largo, por eso se compara antes.
- */
-export function verifyEventSignature(evento: WompiEvent, secret: string): boolean {
-  const propiedades = evento.signature?.properties;
-  const checksum = evento.signature?.checksum;
-  const timestamp = evento.timestamp;
-
-  if (!Array.isArray(propiedades) || typeof checksum !== "string" || timestamp === undefined) {
-    return false;
-  }
-
-  const concatenado =
-    propiedades.map((ruta) => valorPorRuta(evento.data, ruta)).join("") + String(timestamp) + secret;
-
-  const calculado = createHash("sha256").update(concatenado).digest("hex");
-  const recibido = checksum.toLowerCase();
-
-  if (calculado.length !== recibido.length) return false;
-
-  return timingSafeEqual(Buffer.from(calculado, "utf8"), Buffer.from(recibido, "utf8"));
+  const calculated = createHash("sha256").update(`${values.join("")}${event.timestamp}${secret}`).digest();
+  return timingSafeEqual(calculated, Buffer.from(checksum, "hex"));
 }

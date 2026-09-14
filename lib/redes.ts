@@ -111,7 +111,7 @@ export const SUBREDES: FilaSubred[] = [
 ];
 
 export const RANGOS_PRIVADOS =
-  "Privados (RFC 1918): 10.0.0.0/8 · 172.16.0.0/12 · 192.168.0.0/16. Enlace local: 169.254.0.0/16 — si ves una de estas, el DHCP no respondió.";
+  "Privados (RFC 1918): 10.0.0.0/8 · 172.16.0.0/12 · 192.168.0.0/16. Enlace local: 169.254.0.0/16 — puede aparecer por autoconfiguración cuando no se obtiene una concesión DHCP.";
 
 export interface FilaPuerto {
   puerto: string;
@@ -125,7 +125,7 @@ export const PUERTOS: FilaPuerto[] = [
   { puerto: "22", transporte: "TCP", servicio: "SSH / SFTP", nota: "Consola remota cifrada" },
   { puerto: "23", transporte: "TCP", servicio: "Telnet", nota: "Sin cifrar: no lo dejes abierto" },
   { puerto: "25", transporte: "TCP", servicio: "SMTP", nota: "Muchos ISP lo bloquean de salida" },
-  { puerto: "53", transporte: "TCP y UDP", servicio: "DNS", nota: "UDP para consultas, TCP si la respuesta es grande" },
+  { puerto: "53", transporte: "TCP y UDP", servicio: "DNS", nota: "Consultas sobre UDP o TCP; TCP también para transferencias de zona" },
   { puerto: "67 / 68", transporte: "UDP", servicio: "DHCP", nota: "67 servidor, 68 cliente" },
   { puerto: "80", transporte: "TCP", servicio: "HTTP", nota: "Sin cifrar" },
   { puerto: "123", transporte: "UDP", servicio: "NTP", nota: "Sin hora correcta fallan certificados y logs" },

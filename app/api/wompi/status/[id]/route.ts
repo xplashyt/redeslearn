@@ -1,20 +1,23 @@
 import { NextResponse } from "next/server";
-import { getTransaction } from "@/lib/wompi-api";
+import { parseReference } from "@/lib/orders";
+import { getTransaction, transactionResult, errorResult } from "@/lib/wompi-api";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-export async function GET(_peticion: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: { id: string } }) {
+  const reference = new URL(request.url).searchParams.get("reference");
+  const parsed = parseReference(reference);
+  if (!parsed || !/^[\w-]{1,100}$/.test(params.id)) return NextResponse.json({ error: "Identificador o referencia inválidos." }, { status: 400 });
   try {
-    const transaccion = await getTransaction(params.id);
-    // Lo que ve el navegador es cosmético: la verdad la escribe el webhook.
-    return NextResponse.json({
-      id: transaccion.id,
-      status: transaccion.status,
-      mensaje: transaccion.status_message ?? null,
-      medio: transaccion.payment_method_type ?? null,
-    });
+    const transaction = await getTransaction(params.id);
+    if (transaction.reference !== reference || transaction.amount_in_cents !== parsed.plan.priceCOP * 100 || transaction.currency !== "COP") {
+      return NextResponse.json({ error: "La transacción no corresponde a este pedido." }, { status: 404 });
+    }
+    // Esta consulta solo actualiza la pantalla. El webhook firmado confirma la venta.
+    return NextResponse.json(transactionResult(transaction), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("[status]", error);
-    return NextResponse.json({ error: "No se pudo consultar el estado." }, { status: 502 });
+    const result = errorResult(error);
+    return NextResponse.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
   }
 }

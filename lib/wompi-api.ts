@@ -1,165 +1,105 @@
-import { publicKeyOrThrow, wompiBaseUrl } from "@/lib/wompi-env";
+import { wompiBaseUrl } from "./wompi-env";
+import { PaymentError, safeDiagnostic, textLeaves } from "./payment-errors";
 
-export interface TokensDeAceptacion {
-  acceptanceToken: string;
-  personalDataToken: string;
-  permalinkTerminos: string;
-  permalinkDatos: string;
+function env(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new PaymentError(`Falta configurar ${name} en el comercio.`, [], false, 503);
+  return value;
 }
 
-function privateKeyOrThrow(): string {
-  const key = process.env.WOMPI_PRIVATE_KEY;
-  if (!key) {
-    throw new Error("Falta WOMPI_PRIVATE_KEY en .env.local. Next solo lee el archivo al arrancar.");
+export const publicKeyOrThrow = () => env("NEXT_PUBLIC_WOMPI_PUBLIC_KEY");
+
+interface ApiBody<T> { data?: T; error?: { reason?: string; messages?: unknown }; }
+
+async function request<T>(path: string, init: RequestInit = {}, creating = false): Promise<T> {
+  let response: Response;
+  let body: ApiBody<T>;
+  try {
+    response = await fetch(`${wompiBaseUrl(publicKeyOrThrow())}${path}`, {
+      ...init, cache: "no-store", signal: AbortSignal.timeout(15000),
+    });
+    body = await response.json() as ApiBody<T>;
+  } catch (error) {
+    if (error instanceof PaymentError) throw error;
+    throw new PaymentError("No se pudo confirmar la respuesta de Wompi. Revisa la conexión y consulta el estado antes de repetir el pago.", [], creating);
   }
-  return key;
-}
-
-export function integritySecretOrThrow(): string {
-  const secret = process.env.WOMPI_INTEGRITY_SECRET;
-  if (!secret) {
-    throw new Error("Falta WOMPI_INTEGRITY_SECRET en .env.local.");
+  if (!response.ok || !body.data) {
+    console.error("[Wompi API]", { status: response.status, response: safeDiagnostic(body) });
+    const details = textLeaves(body.error?.messages);
+    throw new PaymentError(body.error?.reason || details[0] || `Wompi no pudo completar la solicitud (HTTP ${response.status}).`,
+      details, creating && (response.status >= 500 || response.status === 409), response.status >= 500 ? 502 : 400);
   }
-  return secret;
+  return body.data;
 }
 
-/**
- * Los tokens de aceptación caducan a la hora, por eso se piden en el servidor
- * justo antes de cobrar y nunca se le devuelven al navegador: al navegador solo
- * le llegan los permalinks para que el comprador pueda leer los contratos.
- */
-export async function getAcceptanceTokens(): Promise<TokensDeAceptacion> {
-  const publicKey = publicKeyOrThrow();
-  const respuesta = await fetch(`${wompiBaseUrl(publicKey)}/merchants/${publicKey}`, {
-    cache: "no-store",
+interface Acceptance {
+  presigned_acceptance: { acceptance_token: string; permalink: string };
+  presigned_personal_data_auth: { acceptance_token: string; permalink: string };
+}
+
+export async function getAcceptanceTokens(): Promise<Acceptance> {
+  // Los tokens caducan: se vuelven a pedir justo antes de cada transacción.
+  const data = await request<Acceptance>("/merchants/info", { headers: { "x-merchant-public-key": publicKeyOrThrow() } });
+  if (!data.presigned_acceptance?.acceptance_token || !data.presigned_personal_data_auth?.acceptance_token ||
+      !data.presigned_acceptance.permalink || !data.presigned_personal_data_auth.permalink) {
+    throw new PaymentError("Wompi no devolvió los contratos de aceptación del comercio.");
+  }
+  return data;
+}
+
+export async function getTokenizationKey(): Promise<string> {
+  const data = await request<{ publicKey: string }>("/tokens/keys/tokenization", {
+    headers: { Authorization: `Bearer ${publicKeyOrThrow()}` },
   });
-
-  if (!respuesta.ok) {
-    const crudo = await respuesta.text();
-    console.error("[wompi] merchants respondió", respuesta.status, crudo);
-    throw new Error("No se pudieron leer los contratos de Wompi.");
-  }
-
-  const json = (await respuesta.json()) as {
-    data?: {
-      presigned_acceptance?: { acceptance_token?: string; permalink?: string };
-      presigned_personal_data_auth?: { acceptance_token?: string; permalink?: string };
-    };
-  };
-
-  const terminos = json.data?.presigned_acceptance;
-  const datos = json.data?.presigned_personal_data_auth;
-
-  if (!terminos?.acceptance_token || !datos?.acceptance_token) {
-    throw new Error("Wompi no devolvió los tokens de aceptación.");
-  }
-
-  return {
-    acceptanceToken: terminos.acceptance_token,
-    personalDataToken: datos.acceptance_token,
-    permalinkTerminos: terminos.permalink ?? "https://wompi.com/assets/downloadble/reglamento-Usuarios-Wompi.pdf",
-    permalinkDatos: datos.permalink ?? "https://wompi.com/assets/downloadble/autorizacion-administracion-datos-personales.pdf",
-  };
+  if (typeof data.publicKey !== "string" || !data.publicKey.includes("BEGIN PUBLIC KEY")) throw new PaymentError("Wompi no devolvió una llave de cifrado válida.");
+  return data.publicKey;
 }
 
-export interface MetodoTarjeta {
-  type: "CARD";
-  token: string;
-  installments: number;
-}
-
-export interface MetodoNequi {
-  type: "NEQUI";
-  phone_number: string;
-}
-
-export interface CrearTransaccion {
-  amountInCents: number;
-  reference: string;
-  customerEmail: string;
-  fullName: string;
-  paymentMethod: MetodoTarjeta | MetodoNequi;
-  signature: string;
-  acceptanceToken: string;
-  personalDataToken: string;
-}
-
-export interface TransaccionWompi {
+export interface Transaction {
   id: string;
   status: string;
   status_message?: string | null;
-  payment_method_type?: string;
-  amount_in_cents?: number;
-  reference?: string;
+  reference: string;
+  amount_in_cents: number;
+  currency: string;
+  customer_email: string;
+  payment_method_type: string;
+  messages?: unknown;
 }
 
-/** Recoge solo los textos hoja del árbol de errores de Wompi, que anida a profundidad variable. */
-export function mensajesDeError(nodo: unknown, acumulado: string[] = []): string[] {
-  if (typeof nodo === "string") {
-    acumulado.push(nodo);
-  } else if (Array.isArray(nodo)) {
-    for (const hijo of nodo) mensajesDeError(hijo, acumulado);
-  } else if (nodo && typeof nodo === "object") {
-    for (const hijo of Object.values(nodo as Record<string, unknown>)) {
-      mensajesDeError(hijo, acumulado);
-    }
-  }
-  return acumulado;
-}
-
-export async function createTransaction(entrada: CrearTransaccion): Promise<TransaccionWompi> {
-  const publicKey = publicKeyOrThrow();
-
-  const cuerpo = {
-    amount_in_cents: entrada.amountInCents,
-    currency: "COP",
-    customer_email: entrada.customerEmail,
-    reference: entrada.reference,
-    payment_method: entrada.paymentMethod,
-    acceptance_token: entrada.acceptanceToken,
-    accept_personal_auth: entrada.personalDataToken,
-    signature: entrada.signature,
-    customer_data: { full_name: entrada.fullName },
-  };
-
-  const respuesta = await fetch(`${wompiBaseUrl(publicKey)}/transactions`, {
+export async function createTransaction(input: {
+  reference: string; amount: number; email: string; token: string; signature: string;
+  acceptance: Acceptance;
+}): Promise<Transaction> {
+  return request<Transaction>("/transactions", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${privateKeyOrThrow()}`,
-    },
-    body: JSON.stringify(cuerpo),
-    cache: "no-store",
-  });
-
-  const json = (await respuesta.json()) as {
-    data?: TransaccionWompi;
-    error?: { messages?: unknown; reason?: string };
-  };
-
-  if (!respuesta.ok || !json.data) {
-    console.error("[wompi] transacción rechazada", respuesta.status, JSON.stringify(json));
-    const hojas = mensajesDeError(json.error?.messages);
-    const detalle = hojas.length > 0 ? hojas.join(" ") : json.error?.reason ?? "Wompi no aceptó la transacción.";
-    throw new Error(detalle);
-  }
-
-  return json.data;
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env("WOMPI_PRIVATE_KEY")}` },
+    body: JSON.stringify({
+      reference: input.reference, amount_in_cents: input.amount, currency: "COP", customer_email: input.email,
+      payment_method: { type: "CARD", token: input.token, installments: 1 },
+      signature: input.signature,
+      acceptance_token: input.acceptance.presigned_acceptance.acceptance_token,
+      accept_personal_auth: input.acceptance.presigned_personal_data_auth.acceptance_token,
+    }),
+  }, true);
 }
 
-export async function getTransaction(id: string): Promise<TransaccionWompi> {
-  const publicKey = publicKeyOrThrow();
-  const respuesta = await fetch(`${wompiBaseUrl(publicKey)}/transactions/${encodeURIComponent(id)}`, {
-    headers: { Authorization: `Bearer ${privateKeyOrThrow()}` },
-    cache: "no-store",
+export async function getTransaction(id: string): Promise<Transaction> {
+  return request<Transaction>(`/transactions/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${env("WOMPI_PRIVATE_KEY")}` },
   });
+}
 
-  const json = (await respuesta.json()) as { data?: TransaccionWompi };
+export const integritySecretOrThrow = () => env("WOMPI_INTEGRITY_SECRET");
 
-  if (!respuesta.ok || !json.data) {
-    console.error("[wompi] consulta de transacción falló", respuesta.status);
-    throw new Error("No se pudo consultar el estado de la transacción.");
-  }
+export function transactionResult(transaction: Transaction) {
+  const result = { id: transaction.id, reference: transaction.reference, status: transaction.status,
+    status_message: transaction.status_message ?? null, details: textLeaves(transaction.messages) };
+  if (transaction.status !== "PENDING" && transaction.status !== "APPROVED") console.error("[Wompi resultado]", safeDiagnostic(result));
+  return result;
+}
 
-  return json.data;
+export function errorResult(error: unknown) {
+  if (error instanceof PaymentError) return { body: { error: error.message, details: error.details, uncertain: error.uncertain }, status: error.httpStatus };
+  return { body: { error: "No se pudo confirmar el resultado del intento. Consulta con soporte antes de repetir el pago.", details: [], uncertain: true }, status: 502 };
 }

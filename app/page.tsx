@@ -24,19 +24,19 @@ const SALTOS = [
     icono: IconoRouter,
     titulo: "Wompi confirma el pago",
     detalle:
-      "La confirmación llega al panel de Wompi y a este sitio por su webhook. Ahí queda registrado el curso, la referencia y tu correo.",
+      "Espera el resultado del pago en esta página. Conserva la referencia y el comprobante para consultar cualquier novedad.",
   },
   {
     icono: IconoAntena,
-    titulo: "Te llega el acceso al correo",
-    detalle: `Una persona te envía el enlace del curso al correo que escribiste, dentro de las ${HORAS_DE_ENTREGA} horas siguientes. No es automático a propósito.`,
+    titulo: "Coordinamos por correo",
+    detalle: `Una persona te contacta al correo que registraste dentro de las próximas ${HORAS_DE_ENTREGA} horas para coordinar la entrega o el envío del acceso.`,
   },
 ];
 
 const DIAGNOSTICO = [
   {
     pregunta: "Pagué y no me llega nada. ¿Qué hago?",
-    respuesta: `Escribe a ${CORREO_CONTACTO} con la referencia que quedó en la pantalla de pago aprobado, o con el comprobante de Wompi. Ese correo es el único canal de soporte y de entrega. El acceso sale dentro de las ${HORAS_DE_ENTREGA} horas siguientes al pago.`,
+    respuesta: `Escribe a ${CORREO_CONTACTO} con la referencia que quedó en la pantalla de pago aprobado, o con el comprobante de Wompi. Ese correo es el único canal de soporte y de entrega. Te contactaremos dentro de las ${HORAS_DE_ENTREGA} horas siguientes al pago para coordinar la entrega.`,
   },
   {
     pregunta: "¿Necesito equipos, un rack o un laboratorio?",
@@ -49,19 +49,19 @@ const DIAGNOSTICO = [
       "Cubre buena parte de los temas que se preguntan en las certificaciones de nivel asociado, pero no es un curso oficial, no incluye el examen ni simuladores de preguntas, y no lo respalda ningún fabricante.",
   },
   {
-    pregunta: "¿Tengo que comprar los tres?",
+    pregunta: "¿Tengo que comprar todos los cursos?",
     respuesta:
-      "No. Cada curso se paga una vez y por separado. El orden recomendado es el del panel, porque el segundo asume lo del primero y el tercero asume lo del segundo, pero nadie te obliga.",
+      "No. Cada curso se paga una vez y por separado. Los más avanzados sí construyen sobre el contenido de los anteriores —lo dice el nivel requerido en la tarjeta de cada uno—, pero nadie te obliga a llevarlos en orden ni a comprarlos todos.",
   },
   {
     pregunta: "¿Hay clases en vivo?",
     respuesta:
-      "No. Todo está grabado y lo ves cuando puedas. Las dudas se responden por correo, en horario laboral colombiano y sin prometer respuesta inmediata.",
+      "No. El formato es video para avanzar a tu ritmo. El canal de soporte es el correo de contacto que aparece al final de esta página.",
   },
   {
-    pregunta: "¿Puedo pagar con PSE, en efectivo o en cuotas?",
+    pregunta: "¿Cómo puedo pagar el curso?",
     respuesta:
-      "Solo tarjeta y Nequi. PSE obliga a mandarte al portal del banco y preferimos que no salgas del sitio. La tarjeta se cobra en una sola cuota.",
+      "Tarjeta de crédito o débito habilitada para compras por internet. El pago es único y se procesa con Wompi en una sola cuota.",
   },
 ];
 
@@ -85,17 +85,16 @@ export default function Pagina() {
         <TrustBar plans={PLANS} />
 
         <section id="cursos" className="border-b-2 border-riel">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="min-w-0 lg:col-span-7">
-                <p className="serigrafia text-naranja">Los tres bloques</p>
+                <p className="serigrafia text-naranja">Los {PLANS.length} bloques</p>
                 <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">
                   Se montan en orden, pero se compran por separado.
                 </h2>
               </div>
               <p className="min-w-0 self-end text-sm leading-relaxed text-apagado lg:col-span-5">
-                Cada bloque es un curso completo con su propio precio. La diferencia no es un
-                sticker: son módulos, horas de video y prácticas, y hasta dónde llega el temario.
+                Cada bloque es un curso completo con su propio precio. Compara módulos, horas de video, prácticas y conocimientos previos para elegir dónde empezar.
               </p>
             </div>
 
@@ -117,7 +116,7 @@ export default function Pagina() {
         <CintaPares />
 
         <section id="hoja" className="border-b-2 border-riel">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="min-w-0 lg:col-span-7">
                 <p className="serigrafia text-naranja">Hoja de referencia</p>
@@ -133,13 +132,18 @@ export default function Pagina() {
             </div>
 
             <div className="mt-9 min-w-0">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="font-datos text-xs text-apagado">Consulta libre / selecciona la tabla que necesitas</p>
+                <button type="button" onClick={() => window.print()} className="rounded-md border border-rotulo px-4 py-2 text-sm">Imprimir referencia</button>
+              </div>
               <TablaReferencia />
+              <p className="mt-4 text-xs leading-5 text-apagado">Fuentes: <a className="underline" href="https://www.rfc-editor.org/rfc/rfc1918">RFC 1918</a>, <a className="underline" href="https://www.rfc-editor.org/rfc/rfc3021">RFC 3021</a> y <a className="underline" href="https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml">registro de puertos de IANA</a>. Los usos de cada subred son ejemplos de partida; dependen del diseño de tu red.</p>
             </div>
           </div>
         </section>
 
         <section className="border-b-2 border-riel bg-panel">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
             <p className="serigrafia text-naranja">Ruta hasta tu correo · 3 saltos</p>
             <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">
               Qué pasa entre que pagas y que ves la primera clase.
@@ -164,7 +168,7 @@ export default function Pagina() {
         </section>
 
         <section id="diagnostico" className="border-b-2 border-riel">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12">
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-4">
               <p className="serigrafia text-naranja">Diagnóstico rápido</p>
               <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">

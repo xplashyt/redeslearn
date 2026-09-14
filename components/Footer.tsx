@@ -11,7 +11,7 @@ export default function Footer() {
             <span className="text-lg font-bold leading-none">RedesLearn</span>
           </div>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-apagado">
-            Cursos en video sobre redes de computadores, hechos en Colombia y cobrados en pesos.
+            Cursos en video sobre redes de computadores, con prácticas guiadas y pago en pesos colombianos.
           </p>
           <p className="mt-4 min-w-0 break-words">
             <span className="serigrafia block pb-1 text-apagado">Soporte y entrega</span>
@@ -23,8 +23,8 @@ export default function Footer() {
             </a>
           </p>
           <p className="mt-2 text-xs leading-relaxed text-apagado">
-            Escribe a ese correo con tu referencia. Respondemos en horario laboral colombiano; el
-            acceso se envía dentro de las {HORAS_DE_ENTREGA} horas siguientes al pago.
+            Escribe a ese correo con tu referencia. Respondemos en horario laboral colombiano; te
+            contactamos para coordinar la entrega dentro de las {HORAS_DE_ENTREGA} horas siguientes al pago.
           </p>
         </div>
 
@@ -40,7 +40,7 @@ export default function Footer() {
               factores que no controlamos.
             </li>
             <li>
-              Cisco, MikroTik, Ubiquiti y Wireshark pertenecen a sus respectivos dueños. No
+              Cisco, MikroTik, Ubiquiti, Wireshark y OpenWrt pertenecen a sus respectivos dueños. No
               patrocinan, no avalan y no respaldan estos cursos.
             </li>
             <li>Los pagos los procesa Wompi. RedesLearn no almacena datos de tarjetas.</li>

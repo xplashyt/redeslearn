@@ -20,13 +20,13 @@ export default function TrustBar({ plans }: Props) {
       icono: IconoAntena,
       rotulo: "Entrega",
       valor: `${HORAS_DE_ENTREGA} h`,
-      nota: "El acceso llega al correo que escribas al pagar.",
+      nota: "Te contactamos por correo para coordinar la entrega.",
     },
     {
       icono: IconoRack,
       rotulo: "Contenido",
       valor: `${totalModulos(plans)} módulos · ${practicas} prácticas`,
-      nota: "Todo grabado; no hay clases en vivo.",
+      nota: "Cursos en video con prácticas guiadas.",
     },
   ];
 
@@ -36,7 +36,7 @@ export default function TrustBar({ plans }: Props) {
         {hechos.map((hecho) => {
           const Icono = hecho.icono;
           return (
-            <div key={hecho.rotulo} className="min-w-0 bg-panel px-4 py-4 sm:px-6">
+            <div key={hecho.rotulo} className="min-w-0 bg-panel px-4 py-7 sm:px-6">
               <div className="flex items-center gap-2">
                 <span className="block h-1.5 w-1.5 rounded-full bg-link" aria-hidden="true" />
                 <span className="serigrafia mr-auto text-apagado">{hecho.rotulo}</span>

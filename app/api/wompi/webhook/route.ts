@@ -1,64 +1,28 @@
 import { NextResponse } from "next/server";
-import { esReferenciaDeEsteProyecto, parseReference } from "@/lib/orders";
+import { parseReference } from "@/lib/orders";
 import { verifyEventSignature, type WompiEvent } from "@/lib/wompi";
 
 export const runtime = "nodejs";
+// Evita duplicados por reintentos; no es garantía con varias instancias ni después de reiniciar.
+const registered = new Set<string>();
 
-/**
- * Evita repetir la línea de venta cuando Wompi reintenta el evento.
- * No es garantía con varias instancias del servidor ni sobrevive a un reinicio:
- * para eso haría falta una base de datos, que este proyecto no tiene.
- */
-const yaRegistradas = new Set<string>();
-
-export async function POST(peticion: Request) {
-  const secreto = process.env.WOMPI_EVENTS_SECRET;
-  if (!secreto) {
-    console.error("[webhook] falta WOMPI_EVENTS_SECRET");
-    return NextResponse.json({ error: "sin configurar" }, { status: 500 });
+export async function POST(request: Request) {
+  const secret = process.env.WOMPI_EVENTS_SECRET;
+  if (!secret) return NextResponse.json({ error: "Falta configurar WOMPI_EVENTS_SECRET." }, { status: 503 });
+  let event: WompiEvent;
+  try { event = await request.json() as WompiEvent; }
+  catch { return NextResponse.json({ error: "JSON inválido." }, { status: 400 }); }
+  if (!verifyEventSignature(event, secret)) return NextResponse.json({ error: "Firma inválida." }, { status: 401 });
+  const transaction = event.data?.transaction;
+  const order = parseReference(transaction?.reference);
+  // Solo el webhook firmado confirma ventas de este catálogo con el monto y moneda correctos.
+  if (event.event === "transaction.updated" && order && transaction?.status === "APPROVED" &&
+      transaction.amount_in_cents === order.plan.priceCOP * 100 && transaction.currency === "COP" &&
+      transaction.payment_method_type === "CARD" && typeof transaction.id === "string" &&
+      typeof transaction.customer_email === "string" && !registered.has(transaction.id)) {
+    registered.add(transaction.id);
+    console.log("[VENTA PAGADA] " + JSON.stringify({ curso: order.plan.name, referencia: transaction.reference,
+      transaccion: transaction.id, correo: transaction.customer_email, monto: transaction.amount_in_cents, moneda: "COP", medio: "CARD" }));
   }
-
-  let evento: WompiEvent;
-  try {
-    evento = (await peticion.json()) as WompiEvent;
-  } catch {
-    return NextResponse.json({ error: "cuerpo ilegible" }, { status: 400 });
-  }
-
-  if (!verifyEventSignature(evento, secreto)) {
-    console.error("[webhook] firma inválida");
-    return NextResponse.json({ error: "firma inválida" }, { status: 401 });
-  }
-
-  // El webhook es la única fuente de verdad del pago.
-  const transaccion = evento.data?.transaction as
-    | {
-        id?: string;
-        status?: string;
-        reference?: string;
-        customer_email?: string;
-        amount_in_cents?: number;
-        payment_method_type?: string;
-      }
-    | undefined;
-
-  const referencia = transaccion?.reference;
-
-  // Un comercio de Wompi tiene una sola URL de eventos: lo de otros proyectos se ignora.
-  if (!esReferenciaDeEsteProyecto(referencia)) {
-    return NextResponse.json({ ok: true });
-  }
-
-  if (transaccion?.status === "APPROVED" && transaccion.id && referencia) {
-    if (!yaRegistradas.has(transaccion.id)) {
-      yaRegistradas.add(transaccion.id);
-      const parseada = parseReference(referencia);
-      console.log(
-        `[VENTA PAGADA] curso=${parseada?.plan.name ?? "desconocido"} referencia=${referencia} transaccion=${transaccion.id} correo=${transaccion.customer_email ?? "sin correo"} monto=${transaccion.amount_in_cents ?? 0} medio=${transaccion.payment_method_type ?? "?"}`,
-      );
-    }
-  }
-
-  // Si la firma cuadró ya no hay nada que pueda fallar: 200 para que Wompi no reintente.
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ received: true });
 }
